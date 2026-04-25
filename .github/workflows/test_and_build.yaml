@@ -1,79 +1,74 @@
 # 1.
-name: Test & Build
+name: Flutter CI/CD
 
 # 2.
 on:
-  pull_request:
-    branches:
-      - master
-      - dev
+  workflow_dispatch:   # ✅ Manual trigger (BEST)
   push:
     branches:
-      - master
-      - dev
+      - main
+    paths-ignore:      # ✅ Prevent unnecessary runs
+      - '**.md'
 
 # 3.
 jobs:
-  main:
+  build:
+    # Only run build if commit message contains [build]
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build]')
+
     runs-on: macos-latest
 
-    # 4.
     steps:
 
-      # 5.
-      - name: Clone repository
+      # 4.
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      # 6.
-      - name: Setup java
+      # 5.
+      - name: Setup Java
         uses: actions/setup-java@v3
         with:
           distribution: 'zulu'
-          java-version: "18.x"
+          java-version: "18"
 
-      # 7.
-      - name: Set up Flutter
+      # 6.
+      - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
-          flutter-version: '3.22.2'
+          channel: stable
+          flutter-version: 3.22.2
+
+      # 7.
+      - name: Install dependencies
+        run: flutter pub get
 
       # 8.
-      - name: Get Flutter packages
-        run: |
-          flutter pub get
+      - name: Analyze project
+        run: flutter analyze
 
       # 9.
-      - name: Check for lints
-        run: |
-          flutter analyze
+      - name: Run tests
+        run: flutter test
 
       # 10.
-      - name: Run all tests
-        run: |
-          flutter test
+      - name: Build APK
+        run: flutter build apk --release
 
       # 11.
-      - name: Build APK
-        run: |
-          flutter build apk
+      - name: Build IPA (no codesign)
+        run: flutter build ipa --no-codesign
 
       # 12.
-      - name: Flutter build ipa
-        run: |
-          flutter build ipa --no-codesign
-
-      # 13.
-      - name: Compress Archives and IPAs
+      - name: Compress iOS build
         run: |
           cd build
           tar -czf ios_build.tar.gz ios
 
-      # 14.
-      - name: Upload Artifacts
+      # 13.
+      - name: Upload artifacts
         uses: actions/upload-artifact@v3
         with:
-          name: Releases
+          name: flutter-build
           path: |
             build/app/outputs/flutter-apk/app-release.apk
             build/ios_build.tar.gz
